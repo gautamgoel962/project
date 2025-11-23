@@ -1,0 +1,252 @@
+Task Descriptions
+You will implement cache models with different configurations (direct-mapped, set-associative, and
+multi-level) and test them using memory access traces. The simulation targets cache behaviours
+only, such as cache hits and misses, and does not track the exact data changes in the memory. The
+assignment is divided into four progressive tasks, each building upon the previous one. There is also
+an opportunity for bonus marks
+
+Design Constraints
+Unless stated otherwise, the cache designs for all tasks should adhere to the following constraints:
+• The cache size can be any power-of-two value in bytes, between 4B and 16KB inclusively.
+• The block size can be any power-of-two value in bytes, between 4B and the cache size inclusively.
+• The associativity set size can be any power-of-two value, up to the total number of cache blocks.
+• The cache follows the write policies of write allocate and write back.
+Task 0: Enter Your UUN
+GitHub classroom already tries to link your submissions to your student IDs, but it could still fail
+sometimes. To ensure that, your submission is not lost, please fill in your UUN in the uun.txt file
+using the following format. 
+
+UUN : s1111111
+
+Task 1: Direct-Mapped Cache
+
+A direct-mapped cache is the simplest form of cache organization. In this design, each memory block
+has exactly one possible location in the cache where it can be stored. This one-to-one mapping eliminates the need for complex replacement policies, making it an ideal starting point for understanding
+cache implementation. Below image description, illustrates the structure of a direct-mapped cache. Each memory
+address maps to exactly one cache block using an n-bit index.
+Your task is to implement a simulator for a 4-KB direct-mapped cache with a 4-byte block size. You
+will need to complete the following key functions:
+1. initialize cache(): Initialize your cache configurations and allocate the cache data structure(s) using malloc.
+2. read from cache() and write to cache(): Implement the behaviours for the direct-mapped
+cache. 
+3. free cache(): Free the memory of your cache simulator.
+
+
+Image Description: 
+
+
+
+There is also a handle cache verbose() function for your own debugging. The verbose output will
+not be marked.
+Note that all cache data structures must be dynamically allocated (i.e., using malloc) at the beginning
+and free’d in the end. In the provided code include/cache.h, you are given the following definition
+of a cache block and the cache:
+
+The cache structure is represented as a 3D array of cache blocks, where each dimension represents
+cache level, associativity sets, and cache blocks, respectively. For this task, cache level = 1, and
+associativity set size = 1. For a given physical address pa, you need to extract the tag, index, and
+byte offset to perform the memory operations as shown in Figure 1. You can follow the lecture slides
+to work out the bit width for each component.
+When simulating the cache behaviours, the actual memory transfers are abstracted. The following
+functions simulate data transfer between cache and main memory:
+• read from memory(): Represents fetching a memory block into the cache.
+• write to memory(): Represents writing a modified cache block back to the memory.
+Their implementations perform no actual data operations, but you should use them to simulate your
+cache behaviours. Your cache operations should return either CACHE HIT or CACHE MISS when simulating any memory access.
+The trace.txt file provides a simple memory trace:
+
+R 0 x00001000
+W 0 x00002000
+R 0 x00002004
+R 0 x00003000
+
+
+Image description: 
+W means a write/store. and R means a read/load, both followed by the address.
+
+To compile and test your implementation:
+make
+./ sim -t trace . txt
+
+This should give you the following:
+* Cache Statistics *
+memory total accesses : 5
+memory read accesses : 4
+memory write accesses : 1
+L1 total accesses : 4
+L1 hits : 0
+L1 misses : 4
+L1 total reads : 3
+L1 read hits : 0
+L1 total writes : 1
+L1 write hits : 0
+
+The memory statistics show the interactions between the cache and the main memory. On the cache
+end, all the accesses are missed. On the memory end, it fetches three cache blocks for the read
+operations. The write operation requires fetching the requested cache block from the memory, updating
+the data in the memory, and writing the cache block back to the memory.
+You are provided a few small test cases under the tests folder to check your implementation for both
+this task and the following tasks. An example of a realistic trace named trace r.text is also provided
+under the repo for you to test your simulator with different configurations. Only the expected outputs
+for small test cases are provided. Also, you should create your own tests to ensure your design is
+correct. For example, write a simple C program with for loops to emit memory traces and test them
+with your simulator
+
+
+Task 2: Variable Cache Sizes and Block Sizes (15 marks)
+In task 1, we fixed the size of the cache and cache block to be 4KB and 4B respectively. Your next
+task is to make these parameters user-defined using options -S (cache size) and -B (block size), both
+sizes in bytes. Note that the cache is still direct-mapped for this task.
+To compile and test your implementation:
+make
+./ sim -t trace . txt -S 2048 -B 8
+
+This should give you the following:
+* Cache Statistics *
+memory total accesses : 4
+memory read accesses : 3
+memory write accesses : 1
+L1 total accesses : 4
+L1 hits : 1
+L1 misses : 3
+L1 total reads : 3
+L1 read hits : 1
+L1 total writes : 1
+L1 write hits : 0
+
+Task 3: Set-Associative and Fully-Associative Caches (20 marks)
+Direct-mapped caches (from Tasks 1-2) are simple but suffer from conflict misses when different
+memory blocks map to the same cache block. Set-associative and fully-associative caches address this
+limitation by allowing multiple locations where a block can be stored.
+Task 3 extends your cache implementation to support all associativity modes via the -A parameter,
+with examples as follows:
+• Direct-mapped (-A 1): Each address maps to exactly one location (from Tasks 1-2)
+• 2-way set-associative (-A 2): Each address maps to one of 2 locations in a set
+• 4-way set-associative (-A 4): Each address maps to one of 4 locations in a set
+• Fully-associative (-A X): X = Total number of cache blocks. Any block can go anywhere.
+When a cache miss occurs and all ways in a set are occupied, you must evict one block. Implement the
+Least Recently Used (LRU) replacement policy, which evicts the block that has not been accessed
+for the longest time (the same applies to the following tasks).
+Not all combinations of -A, -S and B are valid. You will need to complete the check cache parameters valid()
+function in cache.c to check it.
+
+Hint: Does a direct-mapped cache (-A 1) need LRU tracking?
+Task 4: Two-Level Cache Hierarchy (15 marks)
+Modern processors use multiple cache levels to achieve both fast access times and large storage capacities. This hierarchy exploits the principle of locality: frequently accessed data is kept in small, fast
+caches (L1), while less frequently accessed data resides in larger and slower caches (L2).
+Task 4 requires you to implement a two-level cache hierarchy consisting of L1 and L2 cache. Each
+level (L1 and L2) is just an independent cache with different configuration parameters.
+When accessing memory in a 2-level cache:
+1. Check L1 cache first:
+• If hit in L1, return immediately (fastest case)
+• If miss in L1, proceed to L2
+2. Check L2 cache (only on L1 miss):
+• If hit in L2, install block in L1, return.
+• If miss in L2, fetch from main memory.
+3. Fetch from main memory (only on L1 and L2 miss):
+• Install the block in both L1 and L2.
+The following functions simulate data transfer between the L1 cache and the L2 cache:
+• read from L2 cache(): Represents fetching a cache block from the L2 cache into the L1 cache.
+• write to L2 cache(): Represents writing a modified cache block back to the L2 cache.
+
+In order to get full marks for Task 4, the simulator must support set-associative caches. The L1 and
+L2 caches have the same associativity ways as specified by the -A argument. The size of L1 cache is
+specified by the -S argument, and the size of L2 cache is 16 times that of the L1 cache. The L1 cache
+size should be up to 1KB in a two-level architecture.
+To compile and test your implementation:
+make
+./ sim -t trace . txt -S 4 -B 4 -A 1 -L 2 -t tests / testcase07 / input . txt
+Here we use the trace from one of the provided test cases (testcase07):
+R 0 x00000000
+R 0 x00000008
+W 0 x00000010
+R 0 x0000000C
+R 0 x00000004
+The simulator should have the following output format for -L 2 with an additional set of statistics
+for the L2 cache:
+
+* Cache Statistics *
+memory total accesses : 5
+memory read accesses : 5
+memory write accesses : 0
+L1 total accesses : 5
+L1 hits : 0
+L1 misses : 5
+L1 total reads : 4
+L1 read hits : 0
+L1 total writes : 1
+L1 write hits : 0
+L2 total accesses : 6
+L2 hits : 1
+L2 misses : 5
+L2 total reads : 5
+L2 read hits : 0
+L2 total writes : 1
+L2 write hits : 1
+In this example, we have an L2 cache hit when executing R 0 x0000000C (line 4). The L1 cache evicts
+the indexed block and writes back to the L2 cache. No L2 eviction occurs in this trace, so there is no
+write to the memory.
+
+
+Default Arguments
+Please make sure your final simulator uses the following default values for its arguments:
+• -S = 4096
+• -B = 4
+• -A = 1
+• -L = 1
+Otherwise, your implementation for a later task may affect the marking for an earlier task.
+5 Bonus Marks: Cache Prefetching
+While you can reach marks up to a standard of an “A” grade by completing all the basic tasks of
+this coursework, you can earn “bonus marks” for your coursework. Bonus marks are awarded in line
+with the “exceptional” ranges of the University’s Extended Common Marking Scheme, i.e. the range
+between 70-100%. Bonus marks are only awarded if your coursework is at least satisfactory across
+all of the basic marking criteria! If you have struggled with the basic part of this coursework, or
+have spent significantly longer than 20 hours, please DO NOT attempt these additional tasks for
+bonus marks! It would be a better use of your time revising INF2C-CS materials, or engaging with
+coursework for other courses.
+There is an additional bonus task that you can approach for bonus marks. These extra tasks may
+require significant development effort. Attempt these only if you have plenty of spare time! You don’t
+need to do any of these to achieve an “A” - this is for bonus marks only!
+Cache prefetching: is a common optimization technique used to improve cache performance (hit
+rate) by anticipating what data or instructions the CPU will need next and loading the associated
+cache blocks into the cache before the CPU actually requests them.
+Here are some background readings about cache prefetching
+
+• https://en.wikipedia.org/wiki/Cache prefetching
+6
+• https://embedded.cs.uni-saarland.de/literature/CachePrefetching.pdf
+• Computer Architecture A Quantitative Approach (Chapter 2)
+You are asked to implement three cache prefetching policies using the -P arguments. For the prefetching policies, we have the following options:
+• -P none: no prefetching, as the default option.
+• -P SEQ: next-line/sequential prefetching, which fetches the next consecutive block.
+• -P STR: stride prefetching, which detects regular access patterns and prefetches based on the
+detected stride.
+• -P custom: implement your own method to minimize cache misses.
+The bonus task will be marked based on the same metrics reported in previous tasks. Note that you
+don’t need to implement all of the prefetching policies above – you can do just some of them and get
+some of the possible bonus marks.
+6 Restrictions on the use of existing C functions
+
+For this coursework, you are free to use any functions from the C standard library as defined here:
+https://en.cppreference.com/w/c/header.
+You are NOT allowed to make use of any external libraries other than the C standard library, though.
+7 Marking Criteria
+Your programs will be primarily judged according to the given evaluation metrics and correct use
+of the C programming language. We will make extensive use of an automated testing framework to
+thoroughly check your submission.
+In C programming, commenting a program and keeping it tidy is very important. Make sure that you
+comment the code throughout and format it neatly.
+When testing your submitted code, we will be using additional test cases that go beyond the ones
+provided to you in the repository. Even if your programs work correctly on the provided test cases,
+it is not guaranteed that you will receive full marks for your submission as our test cases used for
+marking might uncover previously undetected bugs in your code. Thus, to increase your chances of
+getting a good mark on this coursework, it is important that you extensively test your code with
+different test cases.
+
+
+
+
+
+
+
+
